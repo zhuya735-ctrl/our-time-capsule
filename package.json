@@ -1,0 +1,23 @@
+{
+  "name": "our-time-capsule",
+  "version": "1.8.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node tests/places.mjs && node tests/album.mjs && node tests/map-access.mjs && node tests/photo-names.mjs && node tests/recordings-calls.mjs && node tests/red-thread.mjs && node tests/memory-types.mjs && node tests/map-kind-markers.mjs",
+    "demo": "node demo/start.mjs"
+  },
+  "devDependencies": {
+    "d3-geo": "3.1.2",
+    "esbuild": "0.28.2",
+    "fflate": "0.7.5",
+    "miniflare": "5.20261208.1",
+    "topojson-client": "3.1.0",
+    "wrangler": "4.173.1"
+  },
+  "engines": {
+    "node": ">=22.19.0"
+  }
+}

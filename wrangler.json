@@ -1,0 +1,31 @@
+{
+  "name": "our-time-capsule",
+  "main": "dist/worker.mjs",
+  "compatibility_date": "2026-05-15",
+  "workers_dev": true,
+  "preview_urls": false,
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "ALBUM",
+        "class_name": "Album"
+      },
+      {
+        "name": "PHOTOS",
+        "class_name": "PrivatePhoto"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "capsule-initial",
+      "new_sqlite_classes": [
+        "Album",
+        "PrivatePhoto"
+      ]
+    }
+  ],
+  "images": {
+    "binding": "IMAGES"
+  }
+}

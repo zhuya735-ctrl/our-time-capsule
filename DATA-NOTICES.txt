@@ -1,0 +1,41 @@
+Photo metadata reader: exifr 7.1.3, Mike Kovařík, MIT.
+The original license is included at vendor/exifr/LICENSE.
+https://github.com/MikeKovarik/exifr
+
+The bundled map is generated directly from Natural Earth Vector v5.1.2.
+Natural Earth makes these vector datasets available in the public domain.
+Names and boundaries are generalized for a personal photo album. The atlas
+uses Natural Earth's default depiction of boundaries. Coordinates are
+rounded for browsing.
+https://www.naturalearthdata.com/about/terms-of-use/
+https://www.naturalearthdata.com/about/disputed-boundaries-policy/
+https://github.com/nvkelso/natural-earth-vector/tree/v5.1.2/geojson
+
+To regenerate the map, download these GeoJSON files from the pinned release
+into a local directory and run `python scripts/update-map-data.py <directory>`.
+
+  ne_10m_populated_places.geojson
+  ne_50m_land.geojson
+  ne_50m_admin_0_countries.geojson
+  ne_50m_admin_0_boundary_lines_land.geojson
+  ne_10m_admin_1_states_provinces.geojson
+  ne_10m_admin_1_states_provinces_lines.geojson
+
+Projection and topology libraries and their licenses: vendor/map-licenses/.
+
+@mgz-dev/alac 0.1.1 · https://github.com/marcogomez/alac · MIT. See vendor/alac-0.1.1/LICENSE and NOTICE. The private compatibility player decodes Apple Lossless locally.
+
+Additional notices
+
+The cover and test images in this repository are generated illustrations. The
+M4A fixture is a synthesized 440 Hz tone. Date and GPS tags on test fixtures
+are synthetic. demo/memories.json contains fictional stories.
+
+Direct npm tools and libraries are pinned in package-lock.json. The shipped map
+bundle uses ISC and BSD-licensed components. Keep the accompanying notices when
+redistributing them. The lockfile also includes platform-specific libvips and
+sharp packages under LGPL/Apache terms for local tooling. node_modules is
+excluded and these native packages are not bundled into the Worker.
+
+The root LICENSE applies to original project code. Third-party code and data
+retain the terms listed above.

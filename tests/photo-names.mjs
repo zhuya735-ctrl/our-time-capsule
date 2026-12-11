@@ -1,0 +1,74 @@
+import assert from "node:assert/strict";
+import fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import {randomUUID} from "node:crypto";
+import {environment,login,request,ok,owner,partner} from "./helpers/local-album.mjs";
+
+const temp=await fs.mkdtemp(path.join(os.tmpdir(),"capsule-photos-"));
+const previous=process.env.CAPSULE_PREVIOUS_WORKER;
+let runtime=environment(temp,previous || "dist/worker.mjs",!previous);
+const photo=await fs.readFile(process.env.CAPSULE_PHOTO_FIXTURE || "tests/shore.jpg");
+const imageBytes=async r=>Buffer.from(await (await ok(r)).arrayBuffer());
+const change=(fields,revision=0)=>({...fields,revision,mutation:randomUUID()});
+try {
+  const a=await login(runtime,owner);
+  const call=(cookie,route,method,body,headers)=>request(runtime,route,cookie,method,body,headers);
+  const snap=async cookie=>(await ok(call(cookie,"/api/album"))).json();
+  await ok(call(a,"/api/access","PUT",change({email:partner})));
+  const b=await login(runtime,partner);
+  const upload=await (await ok(call(a,"/api/upload","POST",photo),201)).json();
+  const media="/media/"+upload.id,thumb=media+"?size=thumb",view=media+"?size=view";
+  await ok(call(a,thumb),404);
+  const story="/api/memory/"+randomUUID(),storyB="/api/memory/"+randomUUID();
+  const memory=(photos,title)=>change({photos,title,body:"一段虚构的回忆",day:"2026-12-03"});
+  await ok(call(a,story,"PUT",memory([upload.id],"海边")));
+  await ok(call(b,storyB,"PUT",memory([],"车站")));
+  if(previous){await runtime.dispose();runtime=environment(temp);}
+  const original=await imageBytes(call(b,media));assert.deepEqual(original,photo);
+  const small=await ok(call(b,thumb)),tag=small.headers.get("etag");
+  assert.match(small.headers.get("cache-control"),/private, no-cache/);
+  assert.equal(small.headers.get("content-type"),"image/webp");
+  const smallBytes=Buffer.from(await small.arrayBuffer());
+  assert.equal(smallBytes.toString("ascii",8,12),"WEBP");
+  assert.ok(smallBytes.length < photo.length);
+  const display=await imageBytes(call(b,view));
+  assert.ok(display.length<=photo.length);
+  const start=Math.min(262140,photo.length-21),end=start+18;
+  const range=await ok(call(b,media,"GET",undefined,{range:"bytes="+start+"-"+end}),206);
+  assert.equal(range.headers.get("content-range"),"bytes "+start+"-"+end+"/"+photo.length);
+  assert.deepEqual(Buffer.from(await range.arrayBuffer()),photo.subarray(start,end+1));
+  assert.deepEqual(Buffer.from(await (await ok(call(a,media,"GET",undefined,{range:"bytes=-15"}),206)).arrayBuffer()),photo.subarray(-15));
+  await ok(call(a,media,"GET",undefined,{range:"bytes="+photo.length+"-"}),416);
+  await ok(call(b,thumb,"GET",undefined,{"if-none-match":tag}),304);
+  await ok(call("",view),401);
+  await ok(call("",thumb,"GET",undefined,{"if-none-match":tag}),401);
+  console.log("PASS existing photo in both accounts; bytes original / thumbnail / screen:",photo.length,smallBytes.length,display.length);
+
+  let album=await snap(a);const [mine,theirs]=album.profiles;
+  assert.equal((await snap(b)).profiles.length,1);
+  const rename=(actor,p,nickname,revision=p.revision)=>call(actor,"/api/nickname","PUT",change({id:p.id,nickname},revision));
+  await ok(rename(a,mine,"小树"));await ok(rename(a,theirs,"月亮"));
+  await ok(rename(b,mine,"越权"),403);await ok(rename("",mine,"外人"),401);
+  await ok(rename(b,theirs,"过期编辑"),409);
+  const current=(await snap(b));assert.equal(current.user.name,"月亮");
+  assert.equal(current.memories.find(m=>m.title==="海边").author,"小树");
+  assert.equal(current.memories.find(m=>m.title==="车站").author,"月亮");
+  await ok(rename(b,current.profiles[0],"小月"));
+  await ok(call(b,"/api/memory/"+randomUUID(),"PUT",memory([],"后来")));
+  album=await snap(a);assert.equal(album.memories.find(m=>m.title==="后来").author,"小月");
+  await ok(rename(a,album.profiles[1],""));assert.equal((await snap(a)).memories.find(m=>m.title==="后来").author,"b");
+  const invalid="字".repeat(25);await ok(rename(a,mine,invalid,1),400);
+  // A cold new runtime with the image service disabled must still serve its stored thumbnail.
+  await runtime.dispose();runtime=environment(temp,"dist/worker.mjs",false);
+  assert.deepEqual(await imageBytes(call(a,thumb)),smallBytes);
+  await ok(call(a,"/api/access","PUT",change({email:""},1)));
+  await ok(call(b,thumb,"GET",undefined,{"if-none-match":tag}),401);
+  await ok(rename(a,theirs,"已移除成员",3),403);
+  await ok(call(a,story,"DELETE",change({},1)));
+  await ok(call(a,thumb,"GET",undefined,{"if-none-match":tag}),404);
+  const signedOut=await ok(call(a,"/auth/logout","POST",""),303);
+  assert.equal(signedOut.headers.get("clear-site-data"),'"cache"');
+  await ok(call(a,view),401);
+  console.log("PASS nicknames, historical and new authors, default restore, conflicting edits, private revalidation, revocation, deletion and persisted thumbnail");
+}finally{await runtime.dispose();await fs.rm(temp,{recursive:true,force:true});}
